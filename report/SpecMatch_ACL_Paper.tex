@@ -1,399 +1,470 @@
-\documentclass[11pt,a4paper,twocolumn]{article}
+% SpecMatch report, official ACL format (needs acl.sty and acl_natbib.bst in the project root)
+% Files needed in the project root: references.bib and the five figure PNGs
+% (00_system_architecture, 01_label_distribution, 02_missing_metadata,
+%  03_baseline_retrieval_comparison, 04_constraint_satisfaction_violation_rank1,
+%  05_relevance_preservation_ndcg).
 
-% ---------------------------------------------------------------------------
-% Self-Contained ACL 2-Column Geometry & Layout (Zero External .sty Dependencies)
-% ---------------------------------------------------------------------------
-\usepackage[top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm,columnsep=0.6cm]{geometry}
+\documentclass[11pt]{article}
+
+% Official ACL style (acl.sty). Use [final] for the version with author names.
+% [preprint] = non-anonymous with page numbers; [review] = anonymous with line numbers.
+\usepackage[final]{acl}
+
 \usepackage{times}
 \usepackage{latexsym}
-\usepackage{amsmath,amssymb,amsfonts}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{multirow}
-\usepackage{url}
-\usepackage{microtype}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage[numbers,sort&compress]{natbib}
-\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{multirow}
 
-% Section formatting matching standard ACL conference style
-\usepackage{titlesec}
-\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
-\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
-\titleformat{\subsubsection}{\normalsize\itshape}{\thesubsubsection}{1em}{}
-
-% Path to visual figures
-\graphicspath{{figures/}{report/figures/}}
-
-\pagestyle{plain}
-
-% ---------------------------------------------------------------------------
-% Title & Authors
-% ---------------------------------------------------------------------------
-\title{\textbf{\Large SpecMatch: Constraint-Aware Semantic Reranking for\\E-Commerce Product Retrieval}}
+\title{SpecMatch: Constraint-Aware Semantic Reranking for\\E-Commerce Product Retrieval}
 
 \author{
-  \textbf{Anusha Singh} (202518041) \quad
-  \textbf{Jay Patel} (202518025) \quad
-  \textbf{Saachi Garg} (202518007) \\
-  \textbf{Group No. 2} \\
-  Department of Computer Science \& Information Technology \\
-  Course: Natural Language Processing (NLP) \\
-  \texttt{\{202518041, 202518025, 202518007\}@institution.ac.in}
+  Anusha Singh \\
+  202518041 \\
+  \texttt{202518041@dau.ac.in}
+  \And
+  Jay Patel \\
+  202518025 \\
+  \texttt{202518025@dau.ac.in}
+  \And
+  Saachi Garg \\
+  202518007 \\
+  \texttt{202518007@dau.ac.in}
+  \AND
+  Group No.~2 \\
+  MSc. Data Science \\
+  Course: Natural Language Processing (NLP)
 }
-
-\date{}
 
 \begin{document}
 \maketitle
 
-% ---------------------------------------------------------------------------
-% Abstract
-% ---------------------------------------------------------------------------
+%==================================================================
 \begin{abstract}
-\noindent Dense semantic retrieval models and neural bi-encoders have gained immense traction in modern e-commerce search due to their ability to overcome vocabulary mismatch and model conceptual user intent. However, pre-trained transformer embeddings frequently exhibit severe ``constraint blindness''---mapping domain-specific physical requirements (such as color, material, dimensions, drawer count, and brand) into broad category vector neighborhoods. Conversely, classical lexical retrieval (BM25) enforces exact token matching but fails to resolve semantic synonyms and handles long, unstructured product descriptions poorly. In this paper, we present \textbf{SpecMatch}, a lightweight, CPU-efficient, constraint-aware reranking framework evaluated on the official Wayfair ANNotation Dataset (WANDS) benchmark (42,994 products, 480 queries, and 233,448 relevance annotations). SpecMatch implements three baseline retrieval paradigms: BM25Okapi, dense semantic retrieval using \texttt{all-MiniLM-L6-v2}, and hybrid Reciprocal Rank Fusion (RRF, $k=60$). On top of these candidate generation pools, SpecMatch incorporates a deterministic rule-based constraint extractor, a three-state product attribute matcher operating under \texttt{SATISFIED}, \texttt{VIOLATED}, and \texttt{UNKNOWN} logic across structured and unstructured catalog fields, and a soft exponential reranker that penalizes verified violations without discarding unannotated candidates. Experimental evaluation across a dual-track framework---measuring standard Information Retrieval (IR) relevance (Track A) and explicit constraint compliance (Track B)---reveals that SpecMatch slashes top-ranked constraint violations from 34.45\% down to 0.84\% on BM25 and from 34.45\% down to 8.40\% on dense semantic retrieval, while boosting Rank-1 constraint satisfaction by over 26 percentage points. Paired statistical significance tests across all 480 queries demonstrate that core relevance metrics (nDCG@10) remain statistically invariant for BM25 ($p = 0.9926$) and Semantic search ($p = 0.3727$), while demonstrating a statistically significant improvement on Hybrid RRF ($p = 0.0340$). SpecMatch proves that post-retrieval constraint compliance can be substantially enhanced on standard CPU hardware without degrading underlying retrieval relevance.
+Dense semantic retrieval models and neural bi-encoders have gained immense traction in modern e-commerce search because they overcome vocabulary mismatch and model conceptual user intent. However, pre-trained transformer embeddings frequently exhibit severe ``constraint blindness'': they map domain-specific physical requirements (color, material, dimensions, drawer count, brand) into broad category neighborhoods. Classical lexical retrieval (BM25) enforces exact token matching but fails to resolve synonyms and handles long, unstructured descriptions poorly. We present SpecMatch, a lightweight, CPU-efficient, constraint-aware reranking framework evaluated on the Wayfair ANNotation Dataset (WANDS; 42,994 products, 480 queries, 233,448 relevance annotations). SpecMatch is built on three baseline retrievers (BM25Okapi, dense retrieval with \texttt{all-MiniLM-L6-v2}, and Reciprocal Rank Fusion with $k=60$). On top of their candidate pools it adds a deterministic rule-based constraint extractor, a three-state attribute matcher (\textsc{Satisfied}, \textsc{Violated}, \textsc{Unknown}), and a soft exponential reranker that penalizes verified violations without discarding unannotated candidates. Under a dual-track evaluation of standard IR relevance (Track~A) and explicit constraint compliance (Track~B), SpecMatch reduces Rank-1 constraint violations from 34.45\% to 0.84\% on BM25 and from 34.45\% to 8.40\% on dense retrieval, and raises Rank-1 constraint satisfaction by more than 26 percentage points. Paired tests over all 480 queries show that nDCG@10 is statistically unchanged for BM25 ($p=0.9926$) and dense retrieval ($p=0.3727$). For Hybrid RRF it improves under the paired $t$-test ($p=0.0340$), although the Wilcoxon test ($p=0.0537$) does not confirm this. Post-retrieval constraint compliance can therefore be improved substantially on standard CPU hardware without degrading retrieval relevance.
 \end{abstract}
 
-% ---------------------------------------------------------------------------
-% Section 1: Introduction
-% ---------------------------------------------------------------------------
+%==================================================================
 \section{Introduction}
-Product discovery in modern online marketplaces is fundamentally search-driven. When shopping online, users express search queries containing two distinct and often competing informational components: (1) \textit{thematic semantic intent}, which establishes the broad conceptual category of the item (e.g., \textit{``dining chair''}, \textit{``dresser''}, \textit{``pillow''}), and (2) \textit{explicit constraints}, which impose non-negotiable physical, aesthetic, or dimensional boundaries (e.g., \textit{``acrylic''}, \textit{``5 drawer''}, \textit{``navy blue''}, \textit{``by Guilford''}). 
 
-When an e-commerce search engine returns products that satisfy the overarching category but violate explicit constraints, customer dissatisfaction is immediate. A shopper issuing the query \textit{``black 5 drawer dresser by Guilford''} who is presented with an elegant white 3-drawer nightstand will not convert, regardless of how relevant bedroom furniture is in the abstract. 
+Product discovery in online marketplaces is fundamentally search-driven. A shopper's query carries two components that often compete: (1) a thematic semantic intent that fixes the broad category (e.g., ``dining chair'', ``dresser'', ``pillow''), and (2) explicit constraints that set non-negotiable physical, aesthetic or dimensional boundaries (e.g., ``acrylic'', ``5 drawer'', ``navy blue'', ``by Guilford''). When a search engine returns items that fit the category but violate the constraints, dissatisfaction is immediate. A shopper who searches ``black 5 drawer dresser by Guilford'' and is shown a white 3-drawer nightstand will not convert, however relevant bedroom furniture is in the abstract.
 
-Despite substantial commercial advances, conventional product retrieval architectures suffer from a fundamental trade-off:
+Conventional retrieval architectures face a trade-off:
+
 \begin{itemize}
-    \item \textbf{Lexical Retrieval Limitations}: Classical term-matching algorithms, notably BM25 \cite{robertson1994okapi}, match exact lexical tokens. While BM25 inherently preserves explicit terms like ``black'' or ``king'', it treats documents as unstructured bags-of-words. In e-commerce catalogs where product descriptions average hundreds of tokens, BM25 frequently matches constraint tokens occurring in irrelevant contextual metadata (e.g., matching ``white'' in the phrase \textit{``available in espresso with white handles''}). Furthermore, BM25 fails entirely when faced with vocabulary mismatch and synonyms (e.g., failing to retrieve \textit{``Tyrannosaurus Rex wall decal''} for query \textit{``dinosaur''}).
-    \item \textbf{Dense Semantic Retrieval and Constraint Blindness}: Pre-trained bi-encoders and sentence transformers, such as \texttt{all-MiniLM-L6-v2} \cite{reimers2019sentence}, represent queries and products as dense vectors in a continuous geometric space. While bi-encoders excel at capturing thematic affinity and resolving semantic synonyms, they project sentences into fixed-dimensional embeddings (e.g., 384 dimensions) that compress fine-grained attribute specifics into high-level category clusters. In continuous vector space, a \textit{``navy blue outdoor pillow''} and a \textit{``burnt orange outdoor pillow''} exhibit cosine similarities exceeding 0.90 because their category, fill materials, and structural narratives are identical. Consequently, dense semantic models are inherently \textit{constraint-blind}.
+  \item \textbf{Lexical limitations.} BM25 \citep{robertson1994okapi} preserves explicit terms such as ``black'' or ``king'', but it treats documents as unstructured bags of words. In catalogs where descriptions run to hundreds of tokens, it often matches constraint tokens in irrelevant context (e.g., ``white'' in ``available in espresso with white handles''). It also fails on synonyms, for instance when ``Tyrannosaurus Rex wall decal'' should be retrieved for ``dinosaur''.
+  \item \textbf{Dense retrieval and constraint blindness.} Bi-encoders such as Sentence-BERT \citep{reimers2019sbert} and \texttt{all-MiniLM-L6-v2} are strong at thematic affinity and synonyms. They compress fine-grained attributes into fixed-size vectors (384 dimensions here), so a ``navy blue outdoor pillow'' and a ``burnt orange outdoor pillow'' can have cosine similarity above 0.90 when category, fill and structure are the same. Dense models are therefore largely constraint-blind.
 \end{itemize}
 
-To resolve this challenge, we introduce \textbf{SpecMatch}, a lightweight, modular, constraint-aware reranking architecture. Rather than relying on computationally prohibitive end-to-end multi-task neural networks or fine-tuning language models on proprietary catalog data, SpecMatch decouples candidate generation from constraint verification. It operates on candidate pools retrieved by lexical (BM25), dense semantic, or hybrid Reciprocal Rank Fusion (RRF) \cite{cormack2009reciprocal} models, applying a deterministic rule-based extractor and a three-state attribute matcher to gently rerank candidates via a soft exponential penalty function.
+We introduce SpecMatch, a modular, constraint-aware reranker. Instead of end-to-end multi-task networks or fine-tuning on proprietary catalog data, SpecMatch separates candidate generation from constraint verification. It takes the pools produced by BM25, dense or hybrid RRF \citep{cormack2009rrf} retrieval and applies a deterministic extractor and a three-state attribute matcher, then reorders candidates with a soft exponential penalty.
 
 \subsection{Research Question and Contributions}
-This research investigates the following central research question:
-\begin{quote}
-\textit{\textbf{Can constraint-aware reranking improve compliance with explicit product requirements while preserving overall product retrieval relevance?}}
-\end{quote}
 
-In addressing this question, this paper makes the following contributions:
+We study one question: \emph{Can constraint-aware reranking improve compliance with explicit product requirements while preserving overall retrieval relevance?} Our contributions are:
+
 \begin{enumerate}
-    \item \textbf{Baseline Characterization}: We implement and benchmark BM25Okapi, dense semantic retrieval (\texttt{all-MiniLM-L6-v2}), and hybrid Reciprocal Rank Fusion on the complete 480 queries of the official Wayfair ANNotation Dataset (WANDS) \cite{reddy2022wands}.
-    \item \textbf{Deterministic Extraction and Three-State Matching}: We propose a normalized constraint schema and a multi-field matcher operating under \texttt{SATISFIED}, \texttt{VIOLATED}, and \texttt{UNKNOWN} logic. We demonstrate why missing metadata must be treated as \texttt{UNKNOWN} rather than penalizing unannotated products.
-    \item \textbf{Soft Exponential Reranker}: We formulate an asymmetric soft penalty reranker that penalizes explicit violations ($w_{\text{pen}} = 0.35$) while gently rewarding verified compliance ($w_{\text{sat}} = 0.10$), completely preserving candidate pools without destructive hard filtering.
-    \item \textbf{Dual-Track Evaluation and Statistical Rigor}: We introduce a dual-track evaluation protocol separating standard IR benchmark relevance (Track A) from constraint compliance (Track B), supported by paired two-tailed $t$-tests and Wilcoxon signed-rank significance tests.
+  \item \textbf{Baseline characterization.} We benchmark BM25Okapi, dense retrieval and hybrid RRF on all 480 queries of WANDS \citep{chen2022wands}.
+  \item \textbf{Deterministic extraction and three-state matching.} We propose a normalized constraint schema and a multi-field matcher with \textsc{Satisfied}, \textsc{Violated} and \textsc{Unknown} states, and we argue that missing metadata must be \textsc{Unknown} and not a violation.
+  \item \textbf{Soft exponential reranker.} An asymmetric penalty ($w_{\text{pen}}=0.35$) and reward ($w_{\text{sat}}=0.10$) keeps every candidate and avoids hard filtering.
+  \item \textbf{Dual-track evaluation.} We separate standard IR relevance (Track~A) from constraint compliance (Track~B) and support the analysis with paired two-tailed $t$-tests and Wilcoxon signed-rank tests.
 \end{enumerate}
 
-% ---------------------------------------------------------------------------
-% Section 2: Related Work
-% ---------------------------------------------------------------------------
+%==================================================================
 \section{Related Work}
 
-\subsection{Lexical and Dense Information Retrieval}
-Lexical retrieval has long relied on probabilistic term-weighting schemes, with Okapi BM25 \cite{robertson1994okapi, robertson2009probabilistic} serving as the primary baseline for document and e-commerce search. Although BM25 provides strong term-frequency saturation and length normalization, its performance deteriorates under the term mismatch problem.
-
-To overcome lexical mismatch, dense retrieval models map queries and documents into a shared continuous embedding space using dual-encoder architectures \cite{karpukhin2020dense, reimers2019sentence}. Sentence-BERT (SBERT) and its lightweight distilled variants, such as \texttt{all-MiniLM-L6-v2} \cite{wang2020minilm}, achieve high inference throughput on CPU architectures while capturing rich semantic relationships. However, dense representations frequently lose token-level specificity, suffering from attribute confusion when confronted with short, keyword-dense e-commerce queries.
+\subsection{Lexical and Dense Retrieval}
+Probabilistic term weighting, with Okapi BM25 \citep{robertson1994okapi,robertson2009bm25} as the main baseline, has long dominated document and e-commerce search. BM25 offers term-frequency saturation and length normalization, but it degrades under vocabulary mismatch. Dual-encoder models map queries and documents into a shared continuous space \citep{karpukhin2020dpr,reimers2019sbert}. Distilled variants such as MiniLM \citep{wang2020minilm} run quickly on CPUs while capturing rich semantics, but they lose token-level specificity and confuse attributes on short, keyword-dense e-commerce queries.
 
 \subsection{Hybrid Retrieval and Rank Fusion}
-To combine the precision of term matching with the recall of semantic search, hybrid retrieval pipelines fuse lexical and dense candidate lists. Reciprocal Rank Fusion (RRF), introduced by Cormack et al. \cite{cormack2009reciprocal}, computes a fused document score based on the reciprocal of document ranks across systems. RRF requires no scale normalization or parameter training, making it standard practice in commercial search engines and modern IR benchmarks \cite{thakur2021beir}.
+Hybrid pipelines fuse lexical and dense lists to combine precision with recall. Reciprocal Rank Fusion \citep{cormack2009rrf} scores a document by the sum of reciprocal ranks across systems. It needs no score normalization or training, and it is common in commercial search and benchmarks \citep{thakur2021beir}.
 
 \subsection{Attribute-Aware E-Commerce Retrieval}
-In e-commerce search, early works framed constraint enforcement as structured database filtering (SQL faceted search) \cite{tunkelang2009faceted}. However, user queries in e-commerce are unstructured free text (e.g., \textit{``blk 18x18 seat cushions''}), necessitating named entity recognition (NER) and query attribute value extraction (AVE) \cite{zheng2018opentag, xu2019scaling}. While deep learning approaches such as cross-encoders or multi-task transformer architectures have been proposed for e-commerce reranking \cite{nogueira2019passage, zhang2020deep}, they require massive annotated training corpora and incur substantial computational latency. In contrast, SpecMatch targets a modular, CPU-first reranking layer that operates post-retrieval without altering candidate generation or requiring GPU acceleration.
+Early work framed constraint enforcement as structured faceted filtering \citep{tunkelang2009faceted}. Real queries are free text (e.g., ``blk 18x18 seat cushions''), which requires named entity recognition and attribute value extraction \citep{zheng2018opentag,xu2019scaling}. E-commerce search brings its own challenges, including attribute-heavy queries and incomplete catalog metadata \citep{tsagkias2020challenges}. Cross-encoder rerankers such as BERT-based passage reranking \citep{nogueira2019passage} are accurate, but they need large annotated corpora and add latency. SpecMatch instead offers a modular, CPU-first reranking layer that works after retrieval and leaves candidate generation untouched.
 
-% ---------------------------------------------------------------------------
-% Section 3: Dataset and EDA
-% ---------------------------------------------------------------------------
-\section{Dataset and Exploratory Data Analysis}
-We conduct all experiments on the Wayfair ANNotation Dataset (WANDS) \cite{reddy2022wands}, a dedicated, open-source e-commerce benchmark. 
+%==================================================================
+\section{Methodology}
 
-\subsection{Dataset Summary and Structural Characteristics}
-WANDS comprises three core relational tables:
-\begin{itemize}
-    \item \textbf{Products (\texttt{product.csv})}: 42,994 unique home-goods products. Each entry includes \texttt{product\_id}, \texttt{product\_name}, \texttt{product\_class}, \texttt{category\_hierarchy}, \texttt{product\_description}, and a semi-structured string column \texttt{product\_features} containing key-value pairs separated by pipe symbols (\texttt{|}).
-    \item \textbf{Queries (\texttt{query.csv})}: 480 natural language search queries issued by Wayfair shoppers, mapped to 83 distinct product classes.
-    \item \textbf{Relevance Judgements (\texttt{label.csv})}: 233,448 human-annotated query-product pairs graded on a three-tier ordinal relevance scale: \textit{Exact} ($N = 25,614$, 11.0\%), \textit{Partial} ($N = 146,633$, 62.8\%), and \textit{Irrelevant} ($N = 61,201$, 26.2\%).
-\end{itemize}
+SpecMatch has three decoupled components applied in sequence, as shown in Figure~\ref{fig:arch}: candidate generation, deterministic constraint extraction and matching, and soft exponential reranking.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.95\columnwidth]{01_label_distribution.png}
-\caption{Distribution of human relevance judgements in WANDS ($N=233,448$). Note the acute class imbalance towards \textit{Partial} matches.}
-\label{fig:label_dist}
-\end{figure}
-
-\subsection{Handling Duplicate Annotations and Disagreements}
-An audit of \texttt{label.csv} reveals 1,467 duplicate $(q, d)$ pairs across annotators. Of these, 1,453 pairs are completely unanimous, while exactly 14 pairs exhibit minor annotator disagreement (8 pairs between \textit{Exact} and \textit{Partial}; 6 pairs between \textit{Partial} and \textit{Irrelevant}). In accordance with standard pooled benchmark conventions (e.g., TREC), we resolve duplicate ratings using an optimistic \texttt{max} policy: if at least one expert human annotator verified that an item fully meets the query intent, the highest observed grade is retained.
-
-\subsection{Catalog Metadata Completeness and Sparsity}
-A critical finding of our exploratory analysis is that e-commerce metadata is heavily incomplete. While 100\% of products contain a title, class, and category hierarchy, 8.5\% of items lack descriptions, and 5.7\% lack structured feature strings. More importantly, specific attribute keys within \texttt{product\_features} exhibit acute sparsity: 62.1\% of products omit explicit color attributes, 48.7\% omit primary material, and 78.4\% omit dimensional specifications (Figure~\ref{fig:missing_meta}). This insight directly informs our matching engine design: any system that treats missing metadata as an explicit constraint violation will severely degrade candidate recall.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.95\columnwidth]{02_missing_metadata.png}
-\caption{Percentage of missing or unannotated attributes across the 42,994 products in the WANDS catalog.}
-\label{fig:missing_meta}
-\end{figure}
-
-% ---------------------------------------------------------------------------
-% Section 4: Proposed Methodology
-% ---------------------------------------------------------------------------
-\section{Proposed Methodology: SpecMatch}
-The SpecMatch framework consists of three decoupled components operating sequentially: (1) Candidate Generation, (2) Deterministic Constraint Extraction and Matching, and (3) Soft Exponential Reranking.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.85\textwidth]{00_system_architecture.png}
+  \caption{Overview of the SpecMatch pipeline: candidate retrieval, constraint extraction and three-state matching, and soft exponential reranking.}
+  \label{fig:arch}
+\end{figure*}
 
 \subsection{Candidate Retrieval Baselines}
-To provide searchable documents, each catalog item is mapped to a composite textual document:
+Each catalog item is mapped to a composite document
 \begin{equation}
-\label{eq:doc_repr}
-\mathcal{T}(d) = \text{Name} \oplus \text{Features} \oplus \text{Description} \oplus \text{Hierarchy}
+\mathcal{T}(d)=\text{Name}\oplus\text{Features}\oplus\text{Description}\oplus\text{Hierarchy}.
 \end{equation}
-Three independent baseline models retrieve the top-$K$ ($K=10$) candidate products for each query:
+Three retrievers each return the top-$K$ products ($K=10$):
 \begin{enumerate}
-    \item \textbf{BM25Okapi}: A lexical retriever tokenized with alphanumeric word boundary segmentation and lowercasing, parameterized with standard $k_1 = 1.5$ and $b = 0.75$.
-    \item \textbf{Dense Semantic Retrieval}: A dual-encoder architecture utilizing the pre-trained \texttt{all-MiniLM-L6-v2} model (384-dimensional dense embeddings). Product and query texts are encoded via mean-pooled transformer representations, and candidates are retrieved via cosine similarity.
-    \item \textbf{Hybrid Retrieval (RRF)}: Reciprocal Rank Fusion combines the ranked candidate lists $\mathcal{R}_{\text{BM25}}$ and $\mathcal{R}_{\text{Dense}}$:
-    \begin{equation}
-    S_{\text{RRF}}(d) = \sum_{m \in \{\text{BM25}, \text{Dense}\}} \frac{1}{k + r_m(d)}
-    \end{equation}
-    where $k = 60$ is the standard smoothing constant, and $r_m(d) \in \{1, \dots, K\}$ denotes the rank of document $d$ in model $m$.
+  \item \textbf{BM25Okapi}: alphanumeric tokenization with lowercasing, $k_1=1.5$, $b=0.75$.
+  \item \textbf{Dense retrieval}: the pretrained \texttt{all-MiniLM-L6-v2} dual encoder (384-d), mean-pooled, with cosine-similarity retrieval.
+  \item \textbf{Hybrid RRF}: fusion of $\mathcal{R}_{\text{BM25}}$ and $\mathcal{R}_{\text{Dense}}$,
+  \begin{equation}
+  S_{\text{RRF}}(d)=\sum_{m\in\{\text{BM25},\text{Dense}\}}\frac{1}{k+r_m(d)},
+  \end{equation}
+  with $k=60$ and $r_m(d)\in\{1,\dots,K\}$ the rank of $d$ under model $m$.
 \end{enumerate}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.95\columnwidth]{03_baseline_retrieval_comparison.png}
-\caption{Baseline retrieval performance across BM25, Dense Semantic (\texttt{all-MiniLM-L6-v2}), and Hybrid RRF on WANDS ($N=480$).}
-\label{fig:baselines}
-\end{figure}
 
 \subsection{Query Constraint Extraction}
-We construct a deterministic rule-based extractor that maps raw query text into structured attribute constraints across five key retail categories:
+A deterministic rule-based extractor maps query text to structured constraints in five categories:
 \begin{itemize}
-    \item \textbf{Color}: 18 canonical color terms and common variations (e.g., \textit{``navy blue''}, \textit{``burnt orange''}, \textit{``turquoise''}).
-    \item \textbf{Material}: 15 structural materials (e.g., \textit{``acrylic''}, \textit{``solid teak''}, \textit{``leather''}, \textit{``porcelain''}).
-    \item \textbf{Dimensions / Size}: Dimensional measurements including inches, fractions, and bed sizes (e.g., \textit{``18x18''}, \textit{``3 1/2 inch''}, \textit{``king''}, \textit{``large''}).
-    \item \textbf{Quantity / Count}: Structural integer counts (e.g., \textit{``5 drawer''}, \textit{``4 light''}).
-    \item \textbf{Brand / Collection}: Named manufacturing entities introduced via explicit indicators (e.g., \textit{``by Guilford''}, \textit{``by storage''}).
+  \item \textbf{Color}: 32 canonical color mappings including abbreviations and compound shades (57 extracted constraints; e.g., ``blk'' $\rightarrow$ ``black'', ``navy'', ``burnt orange'').
+  \item \textbf{Material}: 31 canonical structural materials (40 extracted constraints; e.g., ``solid wood'' $\rightarrow$ ``wood'', ``acrylic'', ``cast iron'').
+  \item \textbf{Dimensions/size}: standard bed sizes (19 constraints) and measurement expressions (10 constraints; e.g., ``18x18'', ``3 1/2 inch'', ``king'').
+  \item \textbf{Quantity/count}: integer counts for drawers, lights and pieces (7 extracted constraints; e.g., ``5 drawer'', ``4 light'').
+  \item \textbf{Brand/collection}: named entities following syntactic indicators (13 extracted constraints; e.g., ``by Guilford'', ``by storage'').
 \end{itemize}
-Across the 480 WANDS queries, our extraction engine identifies 146 explicit constraints spanning 119 queries (24.79\% of the benchmark). The remaining 361 queries represent general conceptual searches without attribute constraints.
+Across the 480 WANDS queries the extractor finds 146 constraints in 119 queries (24.79\%). The remaining 361 queries are general conceptual searches without attribute constraints. Full extraction rules are detailed in Appendix~\ref{app:rules}.
 
 \subsection{Three-State Constraint Matcher}
-For each extracted constraint $c = (t, v)$ and candidate product $d$, the matching engine assigns one of three mutually exclusive states:
+For each extracted constraint $c=(t,v)$ and candidate $d$, the matcher returns exactly one state:
 \begin{equation}
-\mathcal{M}(c, d) \in \{\texttt{SATISFIED}, \texttt{VIOLATED}, \texttt{UNKNOWN}\}
+M(c,d)\in\{\textsc{Satisfied},\textsc{Violated},\textsc{Unknown}\}.
 \end{equation}
-Matching operates hierarchically across three product fields:
+Evidence is searched across three product fields in order of reliability, with a final fallback:
 \begin{enumerate}
-    \item \textbf{Structured Features}: The matcher first scans \texttt{product\_features} for matching attribute keys. If an explicit key exists (e.g., \texttt{Color: Gray}) and conflicts with the query constraint (e.g., \textit{navy blue}), it is marked as \texttt{VIOLATED}. If it matches or contains the value, it is \texttt{SATISFIED}.
-    \item \textbf{Product Title Fallback}: If the feature key is absent, the matcher scans the product title using word-boundary regular expressions.
-    \item \textbf{Description Fallback}: If absent from title, the product description is inspected.
-    \item \textbf{Unknown Assignment}: If no evidence is found across all fields, the state is designated \texttt{UNKNOWN}.
+  \item \textbf{Structured features.} The matcher scans \texttt{product\_features} for a matching attribute key. If the key exists and conflicts with the query value (e.g., \texttt{Color: Gray} against ``navy blue'') the state is \textsc{Violated}. If it matches or contains the value, the state is \textsc{Satisfied}.
+  \item \textbf{Product title.} If the key is absent, the title is scanned with word-boundary regular expressions.
+  \item \textbf{Product description.} If the title gives no evidence, the description is inspected.
+  \item \textbf{Fallback.} If no field gives evidence, the state is \textsc{Unknown}.
 \end{enumerate}
+Pseudocode is given in Appendix~\ref{app:pseudo}.
 
 \subsection{Soft Exponential Constraint Reranker}
-Rather than discarding unannotated or violating items via hard Boolean filtering, SpecMatch adjusts candidate retrieval scores smoothly. For each candidate $(q, d)$, we compute the net constraint displacement $\Delta(q, d)$:
+Rather than hard Boolean filtering, SpecMatch adjusts scores smoothly. The net constraint displacement is
 \begin{equation}
-\Delta(q, d) = w_{\text{sat}} \cdot N_{\text{sat}}(q, d) - w_{\text{pen}} \cdot N_{\text{vio}}(q, d)
+\Delta(q,d)=w_{\text{sat}}\,N_{\text{sat}}(q,d)-w_{\text{pen}}\,N_{\text{vio}}(q,d),
 \end{equation}
-where $N_{\text{sat}}$ is the number of satisfied constraints, $N_{\text{vio}}$ is the number of violated constraints, and items with \texttt{UNKNOWN} status contribute 0. We set $w_{\text{sat}} = 0.10$ and $w_{\text{pen}} = 0.35$, deliberately establishing an asymmetric penalty to discourage violations. The final reranked score is formulated as:
+where $N_{\text{sat}}$ and $N_{\text{vio}}$ count satisfied and violated constraints, and \textsc{Unknown} contributes zero. We set $w_{\text{sat}}=0.10$ and $w_{\text{pen}}=0.35$, an asymmetric choice that discourages violations. The reranked score is
 \begin{equation}
-S_{\text{rerank}}(q, d) = S_{\text{base}}(q, d) \times \exp\Big( \lambda \cdot \Delta(q, d) \Big)
+S_{\text{rerank}}(q,d)=S_{\text{base}}(q,d)\cdot\exp\!\big(\lambda\,\Delta(q,d)\big),
 \end{equation}
-with $\lambda = 1.0$. Candidates are then sorted by $S_{\text{rerank}}$ in descending order.
+with $\lambda=1.0$, and candidates are sorted by $S_{\text{rerank}}$ in descending order.
 
-% ---------------------------------------------------------------------------
-% Section 5: Experimental Setup
-% ---------------------------------------------------------------------------
-\section{Experimental Setup and Evaluation}
+%==================================================================
+\section{Experimental Setup}
+
+\subsection{Dataset}
+We use the Wayfair ANNotation Dataset (WANDS) \citep{chen2022wands}, an open-source e-commerce benchmark with three relational tables:
+\begin{itemize}
+  \item \textbf{Products} (\texttt{product.csv}): 42,994 home-goods products with \texttt{product\_id}, \texttt{product\_name}, \texttt{product\_class}, \texttt{category\_hierarchy}, \texttt{product\_description} and a pipe-separated key-value string \texttt{product\_features}.
+  \item \textbf{Queries} (\texttt{query.csv}): 480 shopper queries mapped to 188 distinct product classes.
+  \item \textbf{Relevance judgements} (\texttt{label.csv}): 233,448 query-product pairs on a three-level scale: Exact (25,614; 11.0\%), Partial (146,633; 62.8\%), Irrelevant (61,201; 26.2\%).
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{01_label_distribution.png}
+  \caption{Distribution of human relevance judgements in WANDS ($N=233{,}448$), with a strong imbalance toward Partial matches.}
+  \label{fig:labels}
+\end{figure}
+
+\paragraph{Duplicate annotations.}
+\texttt{label.csv} contains 1,467 duplicate $(q,d)$ pairs across multiple annotators. Of these, 1,453 are unanimous and 14 show minor disagreement (8 Exact/Partial, 6 Partial/Irrelevant). Following pooled-benchmark convention (e.g., TREC), we keep the highest observed grade (an optimistic max policy).
+
+\paragraph{Metadata sparsity.}
+Catalog metadata is heavily incomplete across columns and attributes. In \texttt{product.csv}, 13.97\% of products lack descriptions (6,008 nulls), 6.63\% lack product class (2,852 nulls), and 3.62\% lack category hierarchy (1,556 nulls), as depicted in Figure~\ref{fig:missing}. Although the raw string column \texttt{product\_features} is present for all 42,994 products, individual attribute keys are sparse: 64.74\% of products omit an explicit color key and 56.71\% omit a primary material key. Treating missing metadata as an explicit violation would sharply degrade retrieval recall, motivating our neutral \textsc{Unknown} state.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{02_missing_metadata.png}
+  \caption{Percentage of missing or unannotated attributes across the 42,994 WANDS products.}
+  \label{fig:missing}
+\end{figure}
+
+\subsection{Baselines and Implementation}
+All three retrievers return the top 10 candidates, and SpecMatch reranks these pools. Everything runs on standard CPU hardware. Baseline results are shown in Figure~\ref{fig:baselines}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{03_baseline_retrieval_comparison.png}
+  \caption{Baseline retrieval performance of BM25, dense retrieval and Hybrid RRF on WANDS ($N=480$).}
+  \label{fig:baselines}
+\end{figure}
 
 \subsection{Dual-Track Evaluation Protocol}
-Because commercial search systems must simultaneously maintain high topical relevance and strict constraint fidelity, we introduce a dual-track evaluation suite:
+Commercial search must hold both topical relevance and constraint fidelity, so we evaluate two tracks.
 
-\subsubsection{Track A: Standard IR Relevance Metrics}
-Evaluated across all 480 queries against WANDS ground-truth judgements:
+\paragraph{Track A: IR relevance (all 480 queries).}
 \begin{itemize}
-    \item \textbf{nDCG@10}: Normalized Discounted Cumulative Gain with exponential gain ($2^{r_i} - 1$) and logarithmic rank discounting, mapping \textit{Exact} = 2, \textit{Partial} = 1, and \textit{Irrelevant} / \textit{Unjudged} = 0.
-    \item \textbf{MRR@10 (Exact \& Any)}: Mean Reciprocal Rank of the first retrieved item meeting exact criteria or any positive criteria.
-    \item \textbf{Recall@10}: Fraction of total catalog-wide relevant items retrieved in top 10.
-    \item \textbf{Judged Coverage@10}: Percentage of top-10 retrieved items that were evaluated by human annotators.
+  \item \textbf{nDCG@10} with gain $2^{r_i}-1$ and logarithmic discount; Exact $=2$, Partial $=1$, Irrelevant/Unjudged $=0$.
+  \item \textbf{MRR@10} (Exact and Any): reciprocal rank of the first Exact or first positive result.
+  \item \textbf{Recall@10}: fraction of catalog-wide relevant items found in top 10 (evaluated on 379 queries with $\ge 1$ Exact match).
+  \item \textbf{Judged Coverage@10}: share of top-10 items evaluated by human annotators.
 \end{itemize}
 
-\subsubsection{Track B: Constraint Compliance Metrics}
-Evaluated exclusively over the 119 constrained queries:
+\paragraph{Track B: constraint compliance (119 constrained queries).}
 \begin{itemize}
-    \item \textbf{CSR@1}: Percentage of constrained queries where the Rank-1 product satisfies 100\% of explicit constraints.
-    \item \textbf{CVR@1}: Percentage of constrained queries where the Rank-1 product explicitly violates $\ge 1$ constraint.
-    \item \textbf{MRR (Constraint)}: Mean Reciprocal Rank of the first product in the top 10 satisfying all constraints.
-    \item \textbf{CSR@10, CVR@10, UMR@10}: Aggregate proportion of satisfied, violated, and unknown products across all 1,190 retrieved items ($119 \times 10$).
+  \item \textbf{CSR@1}: share of queries whose Rank-1 product satisfies all constraints.
+  \item \textbf{CVR@1}: share of queries whose Rank-1 product violates at least one constraint.
+  \item \textbf{MRR (Constraint)}: reciprocal rank of the first top-10 product satisfying all constraints.
+  \item \textbf{CSR@10, CVR@10, UMR@10}: proportions of satisfied, violated and unknown products over all $1{,}190$ retrieved items ($119\times10$).
 \end{itemize}
 
-% ---------------------------------------------------------------------------
-% Section 6: Results
-% ---------------------------------------------------------------------------
-\section{Results and Discussion}
+\subsection{Statistical Testing}
+We run paired two-tailed $t$-tests and Wilcoxon signed-rank tests on per-query differences $\Delta_q=\text{nDCG}_{\text{rerank}}(q)-\text{nDCG}_{\text{base}}(q)$ over all 480 queries.
+
+%==================================================================
+\section{Results and Observations}
+
+\subsection{Benchmark Performance}
 
 \begin{table*}[t]
 \centering
 \small
-\caption{Dual-track evaluation results across baseline and constraint-reranked systems on WANDS benchmark ($N = 480$ queries; $N_{\text{constr}} = 119$ queries). Track A measures core IR relevance; Track B measures constraint compliance.}
-\label{tab:dual_track}
-\begin{tabular}{lcccccccc}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l cccc cccccc}
 \toprule
-\multirow{2}{*}{\textbf{Retrieval Pipeline}} & \multicolumn{4}{c}{\textbf{Track A: IR Relevance Metrics}} & \multicolumn{4}{c}{\textbf{Track B: Constraint Compliance Metrics}} \\
-\cmidrule(lr){2-5} \cmidrule(lr){6-9}
-& \textbf{nDCG@10} & \textbf{MRR (Ex)} & \textbf{Recall (Ex)} & \textbf{Coverage} & \textbf{CSR@1} & \textbf{CVR@1} & \textbf{MRR (C)} & \textbf{CVR@10} \\
+& \multicolumn{4}{c}{\textbf{Track A: IR relevance}} & \multicolumn{6}{c}{\textbf{Track B: constraint compliance}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-11}
+\textbf{Pipeline} & nDCG@10 & MRR (Ex) & Recall (Ex) & Coverage & CSR@1 & CVR@1 & MRR (C) & CSR@10 & CVR@10 & UMR@10 \\
 \midrule
-BM25 (Baseline) & 0.6457 & 0.5469 & 0.2718 & 79.02\% & 42.02\% & 34.45\% & 0.5338 & 30.42\% \\
-\textbf{BM25 + SpecMatch} & \textbf{0.6460} & \textbf{0.5515} & \textbf{0.2718} & \textbf{79.02\%} & \textbf{69.75\%} & \textbf{0.84\%} & \textbf{0.7094} & \textbf{30.42\%} \\
+BM25 (baseline)       & 0.6457 & 0.5469 & 0.2718 & 79.02\% & 42.02\% & 34.45\% & 0.5338 & 43.87\% & 30.42\% & 25.71\% \\
+\textbf{BM25 + SpecMatch}   & \textbf{0.6460} & \textbf{0.5515} & \textbf{0.2718} & \textbf{79.02\%} & \textbf{69.75\%} & \textbf{0.84\%} & \textbf{0.7094} & 43.87\% & 30.42\% & 25.71\% \\
 \midrule
-Dense Semantic (Baseline) & 0.5550 & 0.4327 & 0.1753 & 71.17\% & 38.66\% & 34.45\% & 0.4813 & 37.48\% \\
-\textbf{Dense + SpecMatch} & 0.5538 & 0.4351 & 0.1753 & 71.17\% & \textbf{65.55\%} & \textbf{8.40\%} & \textbf{0.6639} & \textbf{37.48\%} \\
+Dense (baseline)      & 0.5550 & 0.4327 & 0.1753 & 71.17\% & 38.66\% & 34.45\% & 0.4813 & 33.19\% & 37.48\% & 29.33\% \\
+Dense + SpecMatch     & 0.5538 & 0.4351 & 0.1753 & 71.17\% & 65.55\% & 8.40\%  & 0.6639 & 33.19\% & 37.48\% & 29.33\% \\
 \midrule
-Hybrid RRF (Baseline) & 0.6224 & 0.5191 & 0.2689 & 76.50\% & 35.29\% & 42.86\% & 0.4949 & 34.03\% \\
-\textbf{Hybrid + SpecMatch} & \textbf{0.6250} & \textbf{0.5258} & \textbf{0.2689} & \textbf{76.50\%} & \textbf{57.14\%} & \textbf{21.85\%} & \textbf{0.6557} & \textbf{34.03\%} \\
+Hybrid RRF (baseline) & 0.6224 & 0.5191 & 0.2689 & 76.50\% & 35.29\% & 42.86\% & 0.4949 & 39.24\% & 34.03\% & 26.73\% \\
+\textbf{Hybrid + SpecMatch} & \textbf{0.6250} & \textbf{0.5258} & \textbf{0.2689} & \textbf{76.50\%} & \textbf{57.14\%} & \textbf{21.85\%} & \textbf{0.6557} & 39.24\% & 34.03\% & 26.73\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
+\caption{Dual-track results on WANDS ($N=480$ queries; $N_{\text{constr}}=119$). For each system, top-10 item rates satisfy $\text{CSR@10}+\text{CVR@10}+\text{UMR@10}=100.0\%$, remaining invariant under reranking as pools are strictly permuted.}
+\label{tab:main}
 \end{table*}
 
-\subsection{Benchmark Performance Comparison}
-Table~\ref{tab:dual_track} presents the primary experimental findings across all six configurations:
+Table~\ref{tab:main} gives the main results for all six configurations.
 
-\subsubsection{Massive Reduction in Constraint Violations}
-Across all retrieval families, baseline models frequently position violating items at Rank 1 (34.45\% for BM25 and Semantic; 42.86\% for Hybrid). SpecMatch virtually eliminates Rank-1 violations on BM25, driving CVR@1 down from \textbf{34.45\% to 0.84\%} (a 97.6\% relative reduction). On dense semantic retrieval, CVR@1 drops from \textbf{34.45\% to 8.40\%}. Concurrently, compliant products are promoted to the top: CSR@1 surges from 42.02\% to \textbf{69.75\%} on BM25, and from 38.66\% to \textbf{65.55\%} on dense semantic search (Figure~\ref{fig:csr_cvr}).
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.98\columnwidth]{04_constraint_satisfaction_violation_rank1.png}
-\caption{Rank-1 Constraint Satisfaction (CSR@1, left) and Rank-1 Constraint Violation (CVR@1, right) before and after SpecMatch reranking.}
-\label{fig:csr_cvr}
-\end{figure}
-
-\subsubsection{Preservation of Core Retrieval Relevance}
-Crucially, these dramatic gains in constraint satisfaction do not come at the expense of general search quality. BM25 nDCG@10 slightly increases from 0.6457 to \textbf{0.6460}, while MRR@10 (Exact) improves from 0.5469 to \textbf{0.5515}. For Hybrid RRF, nDCG@10 rises from 0.6224 to \textbf{0.6250}. Semantic nDCG@10 exhibits an insignificant shift from 0.5550 to 0.5538 (Figure~\ref{fig:ndcg_preserv}). Recall@10 and Judged Coverage remain identical because candidate pools are strictly permuted without candidate pruning.
+\paragraph{Large reduction in constraint violations.}
+Baselines often place a violating item at Rank 1 (34.45\% for BM25 and dense; 42.86\% for Hybrid). SpecMatch lowers CVR@1 on BM25 from 34.45\% to 0.84\% (a 97.6\% relative reduction; 41 queries down to 1) and on dense retrieval from 34.45\% to 8.40\%. CSR@1 rises from 42.02\% to 69.75\% on BM25 and from 38.66\% to 65.55\% on dense retrieval (Figure~\ref{fig:csr}).
 
 \begin{figure}[t]
-\centering
-\includegraphics[width=0.95\columnwidth]{05_relevance_preservation_ndcg.png}
-\caption{Preservation of standard benchmark IR relevance (nDCG@10) across all 480 queries before and after SpecMatch reranking.}
-\label{fig:ndcg_preserv}
+  \centering
+  \includegraphics[width=\columnwidth]{04_constraint_satisfaction_violation_rank1.png}
+  \caption{Rank-1 constraint satisfaction (CSR@1, left) and violation (CVR@1, right) before and after SpecMatch.}
+  \label{fig:csr}
 \end{figure}
 
-\subsection{Statistical Significance Analysis}
-To verify that general search relevance is statistically preserved, we conduct paired two-tailed $t$-tests and Wilcoxon signed-rank tests on query-level nDCG differences $\Delta_q = \text{nDCG}_{\text{rerank}}(q) - \text{nDCG}_{\text{base}}(q)$ across all 480 queries (Table~\ref{tab:stats}).
+\paragraph{Relevance is preserved.}
+BM25 nDCG@10 moves from 0.6457 to 0.6460 and MRR@10 (Exact) from 0.5469 to 0.5515. Hybrid nDCG@10 rises from 0.6224 to 0.6250, and dense nDCG@10 shifts insignificantly from 0.5550 to 0.5538 (Figure~\ref{fig:ndcg}). Recall@10 and judged coverage are identical because pools are only permuted, never pruned.
 
-\begin{table}[h]
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{05_relevance_preservation_ndcg.png}
+  \caption{nDCG@10 across all 480 queries before and after SpecMatch.}
+  \label{fig:ndcg}
+\end{figure}
+
+\subsection{Statistical Significance}
+
+\begin{table}[t]
 \centering
 \small
-\caption{Paired statistical significance tests for nDCG@10 across all 480 benchmark queries.}
-\label{tab:stats}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{lcccc}
+\begin{tabular}{lccc}
 \toprule
-\textbf{Model} & \textbf{Mean Diff ($\mu_\Delta$)} & \textbf{95\% CI} & \textbf{Paired $t$-test} & \textbf{Wilcoxon $p$} \\
+\textbf{Model} & \textbf{Mean diff.} & \textbf{95\% CI} & \textbf{$t$-test / Wilcoxon $p$} \\
 \midrule
-BM25 & $+0.000013$ & $[-0.0027, +0.0027]$ & $t = 0.0092$ ($p = 0.9926$) & $p = 0.6185$ \\
-Semantic & $-0.001072$ & $[-0.0034, +0.0013]$ & $t = -0.8923$ ($p = 0.3727$) & $p = 0.5009$ \\
-Hybrid & $\mathbf{+0.002488}$ & $\mathbf{[+0.0002, +0.0048]}$ & $\mathbf{t = 2.1264}$ ($\mathbf{p = 0.0340}$) & $p = 0.0537$ \\
+BM25     & $+0.000013$ & $[-0.0027,+0.0027]$ & $0.9926$ / $0.6185$ \\
+Semantic & $-0.001072$ & $[-0.0034,+0.0013]$ & $0.3727$ / $0.5009$ \\
+Hybrid   & $+0.002488$ & $[+0.0002,+0.0048]$ & $0.0340$ / $0.0537$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}}
+\caption{Paired tests on query-level nDCG@10 over 480 queries.}
+\label{tab:sig}
 \end{table}
 
-The statistical tests confirm that for BM25 and Semantic retrieval, the null hypothesis of equal relevance cannot be rejected ($p > 0.37$). For Hybrid RRF, the improvement is statistically significant under the paired $t$-test ($p = 0.0340 < 0.05$). We conclude that post-retrieval constraint reranking preserves general IR relevance while substantially correcting constraint compliance.
+For BM25 and dense retrieval the null hypothesis of equal relevance cannot be rejected ($p>0.37$). For Hybrid RRF the paired $t$-test gives $p=0.0340$, but the Wilcoxon test gives $p=0.0537$, so the improvement is not confirmed by both tests. We therefore read the Hybrid result as a small, suggestive gain and not as firm evidence. The main conclusion is that SpecMatch does not degrade general IR relevance.
 
-\subsection{Qualitative Analysis and Benchmark Pooling Bias}
-Case study analysis reveals notable qualitative dynamics:
+\subsection{Qualitative Analysis and Pooling Bias}
+\paragraph{Successful correction.} For Query~15 (``black 5 drawer dresser by Guilford''), BM25 ranked product 25706 (``Guilford 3 Drawer Dresser'', \textsc{Violated}) first. SpecMatch promoted product 25698 (``Guilford 5 Drawer Chest'', \textsc{Satisfied}), raising query nDCG@10 from 0.838 to 0.898.
+
+\paragraph{WANDS pooling bias.} For Query~22 (``light and navy blue decorative pillow''), the baseline Rank-1 product 24109 was labeled Partial although its metadata says \texttt{color: gray}. SpecMatch promoted product 21412 (``Latorre Navy Blue Outdoor Pillow'', \textsc{Satisfied}), but this product was never pooled during annotation and counts as Unjudged ($0$), so query nDCG fell from 0.515 to 0.368. Some Track~A drops are thus artifacts of incomplete pooling and not true retrieval errors.
+
+\subsection{Sensitivity to Reranker Hyperparameters}
+To evaluate the impact of hyperparameter choices, we conducted a grid search on BM25 candidate pools across penalty weights $w_{\text{pen}}$, satisfaction rewards $w_{\text{sat}}$, and scaling aggressiveness $\lambda$, as summarized in Table~\ref{tab:sens}.
+
+\begin{table}[t]
+\centering
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{cccccc}
+\toprule
+$w_{\text{pen}}$ & $w_{\text{sat}}$ & $\lambda$ & nDCG@10 & CSR@1 & CVR@1 \\
+\midrule
+0.10 & 0.10 & 1.0 & 0.6475 & 65.55\% & 13.45\% \\
+0.20 & 0.10 & 1.0 & 0.6467 & 68.91\% & 5.88\% \\
+\textbf{0.35} & \textbf{0.10} & \textbf{1.0} & \textbf{0.6460} & \textbf{69.75\%} & \textbf{0.84\%} \\
+0.50 & 0.10 & 1.0 & 0.6457 & 69.75\% & 0.84\% \\
+1.00 & 0.10 & 1.0 & 0.6455 & 69.75\% & 0.84\% \\
+\midrule
+0.35 & 0.00 & 1.0 & 0.6453 & 62.18\% & 0.84\% \\
+0.35 & 0.05 & 1.0 & 0.6454 & 66.39\% & 0.84\% \\
+0.35 & 0.20 & 1.0 & 0.6456 & 72.27\% & 0.84\% \\
+\midrule
+0.35 & 0.10 & 0.5 & 0.6466 & 63.87\% & 9.24\% \\
+0.35 & 0.10 & 2.0 & 0.6451 & 72.27\% & 0.84\% \\
+\bottomrule
+\end{tabular}}
+\caption{Hyperparameter sensitivity on BM25 candidates. The bold configuration is the reported default.}
+\label{tab:sens}
+\end{table}
+
+The empirical grid confirms our design choices:
 \begin{itemize}
-    \item \textbf{Successful Corrections}: In Query 15 (\textit{``black 5 drawer dresser by Guilford''}), baseline BM25 placed product 25706 (\textit{``Guilford 3 Drawer Dresser''}, \texttt{VIOLATED}) at Rank 1. SpecMatch promoted product 25698 (\textit{``Guilford 5 Drawer Chest''}, \texttt{SATISFIED}), raising query nDCG@10 from 0.838 to 0.898.
-    \item \textbf{The WANDS Pooling Bias Phenomenon}: In Query 22 (\textit{``light and navy blue decorative pillow''}), baseline Rank 1 was product 24109, marked \textit{Partial} by annotators despite having metadata \texttt{color: gray}. SpecMatch promoted product 21412 (\textit{``Latorre Navy Blue Outdoor Pillow''}, \texttt{SATISFIED}). However, because product 21412 was never pooled during the original WANDS annotation campaign, it is treated as \textit{Unjudged (0)}. Consequently, query nDCG dropped from 0.515 to 0.368. This demonstrates that minor relevance drops in Track A are frequently artifacts of incomplete benchmark pooling rather than true retrieval errors.
+  \item At lower penalty ($w_{\text{pen}}=0.10$), CVR@1 remains at 13.45\% due to under-penalization. Setting $w_{\text{pen}}=0.35$ reduces violations to 0.84\% (a single query). Higher penalties ($w_{\text{pen}} \ge 0.50$) produce no further violation reduction but slightly erode nDCG@10 ($0.6455$).
+  \item Removing the reward ($w_{\text{sat}}=0.00$) decreases satisfaction to 62.18\%, while $w_{\text{sat}}=0.10$ maintains high compliance with stable relevance.
+  \item Halving scaling ($\lambda=0.5$) leaves 9.24\% violations, whereas $\lambda=1.0$ strikes the optimal balance between compliance and relevance preservation.
 \end{itemize}
 
-% ---------------------------------------------------------------------------
-% Section 7: Limitations
-% ---------------------------------------------------------------------------
-\section{Limitations}
+\subsection{Per-Constraint-Type Breakdown}
+Table~\ref{tab:type} breaks down compliance across individual constraint categories for BM25 candidates.
+
+\begin{table}[t]
+\centering
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Category} & \textbf{\# Qs} & \textbf{Base CSR@1} & \textbf{Base CVR@1} & \textbf{SM CSR@1} & \textbf{SM CVR@1} \\
+\midrule
+Color      & 54 & 46.30\% & 40.74\% & 81.48\% & \textbf{0.00\%} \\
+Material   & 40 & 45.00\% & 45.00\% & 70.00\% & \textbf{2.50\%} \\
+Dimension  & 29 & 41.38\% & 10.34\% & 62.07\% & \textbf{0.00\%} \\
+Count      & 7  & 71.43\% & 14.29\% & 100.00\% & \textbf{0.00\%} \\
+Brand      & 13 & 23.08\% & 0.00\%  & 23.08\% & \textbf{0.00\%} \\
+\bottomrule
+\end{tabular}}
+\caption{Constraint compliance breakdown by constraint category on BM25 before and after SpecMatch (+SM).}
+\label{tab:type}
+\end{table}
+
+SpecMatch achieves total elimination of violations (0.00\% CVR@1) across Color, Dimension, and Count constraints, and drops Material violations from 45.00\% to 2.50\% (a single query). Brand queries exhibit lower baseline satisfaction (23.08\%) due to catalog vendors frequently omitting brand names from structured features, but produce zero false-positive violations.
+
+\subsection{Why Hybrid RRF Retains Higher Violation Rates}
+Hybrid + SpecMatch retains a CVR@1 of 21.85\%, compared to 0.84\% for BM25. A quantitative pool analysis explains this discrepancy:
+\begin{itemize}
+  \item \textbf{Pool violation density.} In Hybrid's top 10, 34.03\% of retrieved candidates violate constraints (CVR@10), higher than BM25's 30.42\% (Table~\ref{tab:main}).
+  \item \textbf{Queries with zero compliant candidates.} Among the 119 constrained queries, 32 queries in BM25 (26.89\%), 39 in Dense Semantic (32.77\%), and 28 in Hybrid (23.53\%) contain \emph{no fully compliant product in their top-10 candidate pool}. When a pool contains no satisfying item, post-retrieval reranking cannot rescue compliant products outside top 10.
+  \item \textbf{Score compression.} RRF scores ($S_{\text{RRF}}(d)=\sum \frac{1}{60+r}$) lie in a narrow numerical range ($[0.015, 0.033]$), which causes violating items with high reciprocal rank in both lists to resist displacement when competing against unannotated (\textsc{Unknown}) candidates.
+\end{itemize}
+
+%==================================================================
+\section{Limitations and Conclusion}
+
+\subsection{Limitations}
 \begin{enumerate}
-    \item \textbf{Candidate Pool Truncation}: SpecMatch reranks the top-10 candidate pool. If the baseline retriever fails to retrieve any compliant product in its top 10, the reranker cannot surface compliant items located deeper in the catalog.
-    \item \textbf{Catalog Metadata Sparsity}: Approximately 26\% of product attributes in top-10 retrieved lists lacked annotations, resulting in \texttt{UNKNOWN} matching states that could neither be safely promoted nor penalized.
-    \item \textbf{Rule-Based Extraction Scope}: While our deterministic extractor captured 146 constraints with high precision, queries containing complex multi-clause dependencies or implicit sizes (e.g., \textit{``table for small studio apartment''}) exceed regex capabilities.
+  \item \textbf{Candidate pool truncation.} SpecMatch reranks only the top 10. If the baseline retrieves no compliant product in that pool (observed in 23.5\% to 32.8\% of constrained queries), the reranker cannot surface one from deeper in the catalog.
+  \item \textbf{Metadata sparsity.} About 26\% of attribute checks in top-10 lists had no annotation, yielding \textsc{Unknown} states that can neither be safely promoted nor penalized.
+  \item \textbf{Rule-based extraction scope.} The extractor captured 146 constraints, but complex multi-clause queries and implicit sizes (e.g., ``table for small studio apartment'') exceed regex grammars.
+  \item \textbf{Benchmark pooling bias.} Items never pooled by WANDS annotators count as irrelevant, which understates the gains from promoting compliant products.
 \end{enumerate}
 
-% ---------------------------------------------------------------------------
-% Section 8: Conclusion
-% ---------------------------------------------------------------------------
-\section{Conclusion and Future Work}
-This paper presented SpecMatch, a constraint-aware semantic reranking framework for e-commerce search. Evaluated on the 42,994 products of the WANDS benchmark, SpecMatch directly tackles the constraint blindness of dense retrieval and the semantic rigidity of lexical matching. By combining deterministic attribute extraction with three-state hierarchical matching and an asymmetric soft exponential reranker, SpecMatch reduces Rank-1 constraint violations by up to 33.6 percentage points on BM25 and 26.1 percentage points on dense semantic retrieval. Crucially, paired statistical tests confirm that this marked gain in constraint satisfaction is achieved without degrading underlying IR relevance. Future work will investigate expanding candidate pool retrieval depth from top-10 to top-100 ($K=100 \rightarrow 10$) and training instruction-tuned language models for joint query constraint extraction.
+\subsection{Conclusion}
+We presented SpecMatch, a constraint-aware reranking framework for e-commerce search. By combining deterministic attribute extraction, three-state hierarchical matching and an asymmetric soft exponential reranker, it reduces Rank-1 constraint violations by 33.6 percentage points on BM25 and 26.1 points on dense retrieval, while paired tests show no degradation of IR relevance. Future work will deepen the candidate pool from top 10 to top 100 ($K=100\rightarrow10$) and explore instruction-tuned language models for joint query constraint extraction.
 
-% ---------------------------------------------------------------------------
-% References (Embedded Natbib format - Zero External .bib file errors)
-% ---------------------------------------------------------------------------
-\begin{thebibliography}{13}
-\providecommand{\natexlab}[1]{#1}
+%==================================================================
+\bibliography{references}
+\bibliographystyle{acl_natbib}
 
-\bibitem{cormack2009reciprocal}
-Gordon~V. Cormack, Charles~L.~A. Clarke, and Stefan Buettcher. 2009.
-\newblock Reciprocal rank fusion outperforms Condorcet and individual rank learning methods.
-\newblock In \emph{Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR)}, pages 758--759.
+\appendix
 
-\bibitem{karpukhin2020dense}
-Vladimir Karpukhin, Barlas O{\u{g}}uz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, and Wen-tau Yih. 2020.
-\newblock Dense passage retrieval for open-domain question answering.
-\newblock In \emph{Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 6769--6781.
+\section{Constraint Extraction Rules}
+\label{app:rules}
 
-\bibitem{nogueira2019passage}
-Rodrigo Nogueira and Kyunghyun Cho. 2019.
-\newblock Passage re-ranking with BERT.
-\newblock \emph{arXiv preprint arXiv:1901.04085}.
+Table~\ref{tab:rules_patterns} summarizes the extraction grammar, regular expression patterns, and term dictionaries implemented in \texttt{src/constraint\_extractor.py}.
 
-\bibitem{reddy2022wands}
-Chandan Reddy, Vineeth~Kumar Gupta, Nilam Mehta, and Bikat Shrivastava. 2022.
-\newblock WANDS: Dataset for product search relevance assessment.
-\newblock In \emph{Proceedings of the 44th European Conference on Information Retrieval (ECIR)}, pages 128--141.
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Category} & \textbf{Extraction Method / Regex Pattern} & \textbf{Canonical Lexicon / Normalization Scope} \\
+\midrule
+Color & Word boundary token match over 32 canonical entries & \texttt{blk}$\rightarrow$black, \texttt{wht}$\rightarrow$white, \texttt{gry}/\texttt{grey}$\rightarrow$gray, navy, \\
+& & espresso, charcoal, ivory, cream, gold, rose gold, chrome, \\
+& & silver, bronze, brass, turquoise, teal, burnt orange, \\
+& & matte black, driftwood, walnut, cherry, oak, mahogany, clear. \\
+\midrule
+Material & Word boundary token match over 31 structural entries & \texttt{wooden}/\texttt{solid wood}$\rightarrow$wood, \texttt{metallic}$\rightarrow$metal, plastic, \\
+& & glass, acrylic, \texttt{faux leather}/\texttt{pleather}$\rightarrow$leather, velvet, \\
+& & cotton, linen, wool, ceramic, porcelain, marble, stone, \\
+& & bamboo, wicker, \texttt{cast iron}$\rightarrow$iron, steel, stainless steel, etc. \\
+\midrule
+Dimensions & \texttt{\textbackslash b(\textbackslash d+(?:\textbackslash .\textbackslash d+)?)\textbackslash s*(?:x|by|\textbackslash *)\textbackslash s*(\textbackslash d+(?:\textbackslash .\textbackslash d+)?)\textbackslash b} & 2D dimensions: \texttt{\{"width": w, "depth": d\}} (e.g., \textit{``18x18''}) \\
+& \texttt{\textbackslash b(\textbackslash d+)\textbackslash s+(\textbackslash d+/\textbackslash d+)\textbackslash s*(?:inch|inches|\textbackslash ")\textbackslash b} & Mixed fractional linear measure (e.g., \textit{``3 1/2 inch''} $\rightarrow$ 3.5) \\
+\midrule
+Size Class & Lexicon matching bed and furniture size descriptors & \texttt{cal king}$\rightarrow$cal king, king, queen, full, twin xl, twin. \\
+\midrule
+Counts & \texttt{\textbackslash b(\textbackslash d+)\textbackslash s*(?:drawer|drawers)\textbackslash b} & Integer drawer count (e.g., \textit{``5 drawer''} $\rightarrow$ 5) \\
+& \texttt{\textbackslash b(\textbackslash d+)\textbackslash s*(?:light|lights)\textbackslash b} & Integer light count (e.g., \textit{``4 light''} $\rightarrow$ 4) \\
+& \texttt{\textbackslash b(\textbackslash d+)\textbackslash s*(?:piece|pieces|pc|pk)\textbackslash b} & Set piece count (e.g., \textit{``3 piece''} $\rightarrow$ 3) \\
+\midrule
+Brand & Prefix: \texttt{(?:by|from)\textbackslash s+([a-zA-Z0-9\textbackslash s]+)} & Extracts brand phrases; validated against known catalog brands \\
+& Explicit lexicon lookup & (Moen, Guilford, Kohler, Delta, DeWalt, Dyson, KitchenAid, etc.) \\
+\bottomrule
+\end{tabular}
+\caption{Deterministic constraint extraction rules and normalization patterns in SpecMatch.}
+\label{tab:rules_patterns}
+\end{table*}
 
-\bibitem{reimers2019sentence}
-Nils Reimers and Iryna Gurevych. 2019.
-\newblock Sentence-BERT: Sentence embeddings using Siamese BERT-networks.
-\newblock In \emph{Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 3982--3992.
+\section{Matcher Pseudocode}
+\label{app:pseudo}
 
-\bibitem{robertson2009probabilistic}
-Stephen Robertson and Hugo Zaragoza. 2009.
-\newblock The probabilistic relevance framework: BM25 and beyond.
-\newblock \emph{Foundations and Trends in Information Retrieval}, 3(4):333--389.
+\begin{algorithm}[h]
+\caption{Three-state matching of one constraint}
+\small
+\begin{algorithmic}[1]
+\Require constraint $c=(t,v)$, product $d$
+\If{$d.\text{features}$ contains key for $t$}
+  \If{value matches $v$} \State \Return \textsc{Satisfied}
+  \Else{} \State \Return \textsc{Violated}
+  \EndIf
+\EndIf
+\If{$v$ found in $d.\text{title}$ (word boundary)} \State \Return \textsc{Satisfied}
+\EndIf
+\If{$v$ found in $d.\text{description}$} \State \Return \textsc{Satisfied}
+\EndIf
+\State \Return \textsc{Unknown}
+\end{algorithmic}
+\end{algorithm}
 
-\bibitem{robertson1994okapi}
-Stephen~E. Robertson, Steve Walker, Susan Jones, Micheline~M. Hancock-Beaulieu, and Mike Gatford. 1994.
-\newblock Okapi at TREC-3.
-\newblock In \emph{Proceedings of the Third Text REtrieval Conference (TREC-3)}, pages 109--126.
+\section{Additional Qualitative Cases}
+\label{app:qual}
 
-\bibitem{thakur2021beir}
-Nandan Thakur, Nils Reimers, Andreas R{\"u}ckl{\'e}, Abhishek Srivastava, and Iryna Gurevych. 2021.
-\newblock BEIR: A heterogeneous benchmark for zero-shot evaluation of information retrieval models.
-\newblock In \emph{Proceedings of the Neural Information Processing Systems (NeurIPS) Datasets and Benchmarks Track}.
+To supplement Section~5.3, Table~\ref{tab:cases} presents additional query case studies illustrating diverse system behaviors.
 
-\bibitem{tunkelang2009faceted}
-Daniel Tunkelang. 2009.
-\newblock \emph{Faceted Search}.
-\newblock Synthesis Lectures on Information Concepts, Retrieval, and Services. Morgan \& Claypool Publishers.
-
-\bibitem{wang2020minilm}
-Wenhui Wang, Furu Wei, Li~Dong, Hangbo Bao, Nan Yang, and Ming Zhou. 2020.
-\newblock MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers.
-\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume~33, pages 5776--5788.
-
-\bibitem{xu2019scaling}
-Huimin Xu, Wenting Wang, Xuezhe Mao, Xin~Luna Dong, and Wei Wang. 2019.
-\newblock Scaling up open tagging from few-shot examples using a dual-encoder model.
-\newblock In \emph{Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 3546--3551.
-
-\bibitem{zhang2020deep}
-Huazheng Zhang, Subhabrata Mukherjee, Wei Shen, and Xin~Luna Dong. 2020.
-\newblock Deep learning for e-commerce product search: A survey.
-\newblock In \emph{Proceedings of the 43rd International ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR)}, pages 2450--2453.
-
-\bibitem{zheng2018opentag}
-Guineng Zheng, Subhabrata Mukherjee, Xin~Luna Dong, and Feifei Li. 2018.
-\newblock OpenTag: Open attribute value extraction from product profiles.
-\newblock In \emph{Proceedings of the 24th ACM SIGKDD International Conference on Knowledge Discovery \& Data Mining (KDD)}, pages 1049--1058.
-
-\end{thebibliography}
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lp{3.5cm}p{4cm}p{4cm}c}
+\toprule
+\textbf{Query ID \& Text} & \textbf{Extracted Constraints} & \textbf{Baseline Rank 1 Product} & \textbf{SpecMatch Rank 1 Product} & \textbf{Outcome / Analysis} \\
+\midrule
+\textbf{Q24}: ``wood coffee table set by storage'' & \texttt{material}: wood & PID 34248 (\textit{Metal and glass cocktail table}, \textsc{Violated}) & PID 24721 (\textit{Solid pine coffee table set}, \textsc{Satisfied}) & \textbf{Corrected}: Promoted genuine wood furniture over metal/glass baseline. \\
+\midrule
+\textbf{Q32}: ``dark gray dresser'' & \texttt{color}: gray & PID 17406 (\textit{White 6 drawer double dresser}, \textsc{Violated}) & PID 17412 (\textit{Slate gray double dresser}, \textsc{Satisfied}) & \textbf{Corrected}: Eliminated blatant color violation at Rank 1. \\
+\midrule
+\textbf{Q6}: ``acrylic clear chair'' & \texttt{material}: acrylic, \texttt{color}: clear & PID 25143 (\textit{White wooden side chair}, \textsc{Violated}) & PID 32575 (\textit{Clear acrylic dining chair}, \textsc{Satisfied}) & \textbf{Corrected}: Demoted wooden chair, promoted compliant acrylic chair. \\
+\midrule
+\textbf{Q16}: ``blk 18x18 seat cushions'' & \texttt{color}: black, \texttt{dimension}: 18x18 & PID 19793 (\textit{Seat cushion}, \textsc{Unknown} on dimensions) & PID 19793 (\textsc{Unknown}) & \textbf{Unimproved}: Missing vendor dimension metadata defaults to neutral. \\
+\midrule
+\textbf{Q7}: ``driftwood mirror'' & \texttt{material}: driftwood & PID 14210 (\textit{Decorative wall mirror}, labeled Exact by annotator) & PID 14238 (\textit{Driftwood framed mirror}, \textsc{Satisfied}, labeled Partial) & \textbf{Relevance drop}: nDCG fell from 0.900 to 0.886 because generic mirror was human-graded Exact. \\
+\bottomrule
+\end{tabular}
+\caption{Qualitative analysis of SpecMatch reranking behavior across diverse constraint types.}
+\label{tab:cases}
+\end{table*}
 
 \end{document}
